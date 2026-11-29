@@ -1,5 +1,11 @@
 # Retrieval model choice for German RAG on a CPU
 
+[![ci](https://github.com/zuhalsicim/retrieval-model-choice/actions/workflows/ci.yml/badge.svg)](https://github.com/zuhalsicim/retrieval-model-choice/actions/workflows/ci.yml)
+
+Which open embedding model should find German passages on a CPU? On all 1,025 GermanDPR test questions, multilingual-e5-base reaches nDCG@10 80.3 and e5-small 78.9. That gap is not proven (95 % interval -0.0 to +2.9 points, p = 0.06), while e5-small encodes 3.8 times as many passages per second. An int8 index is 4 times smaller and loses nothing measurable (80.3 to 80.3) when the query stays float. The figures are in [results/comparisons.json](results/comparisons.json), [results/retrieval/](results/retrieval/) and [results/quantization/](results/quantization/).
+
+To reproduce: `python -m ragbench all` with Python 3.12 on a CPU and about 6 GB of free disk (setup under [How to reproduce](#how-to-reproduce)).
+
 Which open embedding model and which reranker should find German passages for an agent,
 when the models must run on own hardware, must be usable in a product, and must answer fast?
 This repository measures it: quality, licence, cost and speed, with the statistics to say which differences are real.
