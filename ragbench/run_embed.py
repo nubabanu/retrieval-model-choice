@@ -9,6 +9,7 @@ to that model alone.
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -18,10 +19,14 @@ from ragbench.machine import Timer, describe, latency_summary, peak_memory_bytes
 from ragbench.search import dot_scores, top_k
 
 
-def smoke_subset(corpus, queries, qrels):
+def smoke_subset(
+    corpus: dict[str, str],
+    queries: list[dict[str, Any]],
+    qrels: dict[str, str],
+) -> tuple[dict[str, str], list[dict[str, Any]], dict[str, str], list[str]]:
     """A few queries, their positive passages and the first 200 passages of the corpus as distractors."""
     chosen = queries[: settings.SMOKE_QUERIES]
-    ids = [q["id"] for q in chosen]
+    ids = [str(q["id"]) for q in chosen]
     keep = {qrels[q] for q in ids} | set(list(corpus)[:200])
     small = {pid: text for pid, text in corpus.items() if pid in keep}
     return small, chosen, {q: qrels[q] for q in ids}, ids
@@ -31,14 +36,14 @@ def weight_bytes(folder: Path) -> int:
     return sum(p.stat().st_size for p in folder.rglob("*") if p.suffix in {".safetensors", ".bin"})
 
 
-def run(key: str, out: Path, cache: Path, smoke: bool) -> dict:
+def run(key: str, out: Path, cache: Path, smoke: bool) -> dict[str, Any]:
     import torch
     from sentence_transformers import SentenceTransformer
 
     model_settings = settings.embedder(key)
-    corpus, queries, qrels, subset = data.load()
+    corpus, queries, qrels, _ = data.load()
     if smoke:
-        corpus, queries, qrels, subset = smoke_subset(corpus, queries, qrels)
+        corpus, queries, qrels, _ = smoke_subset(corpus, queries, qrels)
 
     folder = fetch_model(model_settings.repo, model_settings.revision)
     with Timer() as load:
@@ -59,7 +64,9 @@ def run(key: str, out: Path, cache: Path, smoke: bool) -> dict:
             )
 
         order = top_k(dot_scores(query_vectors, corpus_vectors), settings.RETRIEVE_DEPTH)
-        rankings = {q["id"]: [pids[i] for i in row] for q, row in zip(queries, order, strict=True)}
+        rankings: dict[str, list[str]] = {
+            str(q["id"]): [pids[int(i)] for i in row] for q, row in zip(queries, order, strict=True)
+        }
         per_query = metrics.per_query(rankings, {q: {p} for q, p in qrels.items()})
 
         # Latency as a live system sees it: one query at a time, encode plus search.
@@ -120,7 +127,7 @@ def run(key: str, out: Path, cache: Path, smoke: bool) -> dict:
     return result
 
 
-def probe(key: str, passages: int, out: Path) -> dict:
+def probe(key: str, passages: int, out: Path) -> dict[str, Any]:
     """Speed only: encode a fixed random sample of passages and time 20 single queries.
 
     For a model that is too slow to encode the whole corpus on this CPU. It

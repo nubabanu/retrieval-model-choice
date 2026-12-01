@@ -1,8 +1,8 @@
 """Every fixed choice of the benchmark, in one place."""
 
 from dataclasses import dataclass, field
+from typing import Any
 
-# ---------------------------------------------------------------------------
 # Retrieval data: the test split of GermanDPR (deepset), CC BY 4.0.
 # The repository's own loader script points to a zip file on S3 that answers
 # "404 Not Found" (checked on 25 Nov 2026). The only copy left on the Hub is
@@ -19,7 +19,6 @@ GERMANDPR_TEST_SHA256 = "f6106a22d6d6a6cab1621d70a06e0edd8edea9d1428e52424b1610f
 # so that the exact test data is versioned together with the code.
 DATA_DIR = "data/germandpr-test"
 
-# ---------------------------------------------------------------------------
 # Prompt-injection data: deepset/prompt-injections, 546 train and 116 test rows.
 INJECTION_REPO = "deepset/prompt-injections"
 INJECTION_REVISION = "4f61ecb038e9c3fb77e21034b22511b523772cdd"
@@ -57,7 +56,7 @@ class Guard:
     revision: str
     injection_label: str  # the label the model gives to an injection
     params_millions: int = 0
-    extra: dict = field(default_factory=dict)
+    extra: dict[str, Any] = field(default_factory=dict)
 
 
 EMBEDDERS = [
@@ -124,7 +123,6 @@ GUARDS = [
     ),
 ]
 
-# ---------------------------------------------------------------------------
 # How retrieval is measured.
 SEED = 42
 RETRIEVE_DEPTH = 100  # passages kept per query, enough for Recall@100

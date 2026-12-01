@@ -21,6 +21,7 @@ cache that run_embed wrote. Five ways to store and search the corpus:
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -39,7 +40,7 @@ from ragbench.search import (
 VARIANTS = ["float32", "int8 x int8", "int8, float query", "binary", "binary + int8 rescoring"]
 
 
-def quantize(corpus: np.ndarray, queries: np.ndarray) -> dict[str, np.ndarray]:
+def quantize(corpus: np.ndarray[Any, Any], queries: np.ndarray[Any, Any]) -> dict[str, np.ndarray[Any, Any]]:
     from sentence_transformers.util.quantization import quantize_embeddings
 
     ranges = int8_ranges(corpus)
@@ -54,17 +55,18 @@ def quantize(corpus: np.ndarray, queries: np.ndarray) -> dict[str, np.ndarray]:
     }
 
 
-def run(key: str, out: Path, cache: Path, smoke: bool) -> dict:
+def run(key: str, out: Path, cache: Path, smoke: bool) -> dict[str, Any]:
     tag = "smoke-" if smoke else ""
     corpus = np.load(cache / f"{tag}{key}.corpus.npy")
     queries = np.load(cache / f"{tag}{key}.queries.npy")
-    ids = json.loads((cache / f"{tag}{key}.ids.json").read_text())
+    ids = json.loads((cache / f"{tag}{key}.ids.json").read_text(encoding="utf-8"))
     _, _, qrels, _ = data.load()
-    pids, qids = ids["passages"], ids["queries"]
+    pids: list[str] = [str(p) for p in ids["passages"]]
+    qids: list[str] = [str(q) for q in ids["queries"]]
     q = quantize(corpus, queries)
     depth = settings.RETRIEVE_DEPTH
 
-    def search(name: str, rows: np.ndarray) -> np.ndarray:
+    def search(name: str, rows: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Rankings (passage indices, best first) for the queries with these row numbers."""
         if name == "float32":
             return top_k(dot_scores(queries[rows], corpus), depth)
@@ -99,7 +101,9 @@ def run(key: str, out: Path, cache: Path, smoke: bool) -> dict:
     variants = {}
     for name in VARIANTS:
         order = search(name, all_rows)
-        rankings = {qid: [pids[i] for i in row] for qid, row in zip(qids, order, strict=True)}
+        rankings: dict[str, list[str]] = {
+            qid: [pids[int(i)] for i in row] for qid, row in zip(qids, order, strict=True)
+        }
         per_query = metrics.per_query(rankings, {qid: {qrels[qid]} for qid in qids})
         # Search time for one query, on this small corpus, for completeness.
         times = []

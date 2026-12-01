@@ -6,6 +6,7 @@ queries by their positive passage (see ragbench/stats.py).
 
 import json
 from pathlib import Path
+from typing import Any
 
 from ragbench import data, settings, stats
 from ragbench.licences import ENTRIES
@@ -15,7 +16,7 @@ def licence_verdict(repo: str) -> str:
     return next(e["commercial"] for e in ENTRIES if e["repo"] == repo)
 
 
-def load_folder(folder: Path) -> dict[str, dict]:
+def load_folder(folder: Path) -> dict[str, dict[str, Any]]:
     if not folder.exists():
         return {}
     return {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted(folder.glob("*.json"))}
@@ -27,10 +28,12 @@ def first_stage(results: Path = Path("results")) -> str:
     clear = {k: r for k, r in runs.items() if licence_verdict(r["model"]["repo"]) == "yes"}
     if not clear:
         raise ValueError("no embedding model with a clear licence has results yet")
-    return max(clear, key=lambda k: clear[k]["means"]["ndcg@10"])
+    return max(clear, key=lambda k: float(clear[k]["means"]["ndcg@10"]))
 
 
-def compare(name: str, metric: str, a: dict[str, float], b: dict[str, float], clusters: dict[str, str]) -> dict:
+def compare(
+    name: str, metric: str, a: dict[str, float], b: dict[str, float], clusters: dict[str, str]
+) -> dict[str, Any]:
     ids = sorted(set(a) & set(b))
     x, y, c = [a[i] for i in ids], [b[i] for i in ids], [clusters[i] for i in ids]
     clustered = stats.paired_bootstrap(x, y, c, settings.BOOTSTRAP_SAMPLES, settings.SEED)
@@ -52,10 +55,10 @@ def compare(name: str, metric: str, a: dict[str, float], b: dict[str, float], cl
     }
 
 
-def run(results: Path = Path("results")) -> dict:
+def run(results: Path = Path("results")) -> dict[str, list[dict[str, Any]]]:
     _, _, qrels, _ = data.load()
     clusters = dict(qrels)  # query id -> id of its positive passage
-    out = {"embedding": [], "rerank": [], "quantization": []}
+    out: dict[str, list[dict[str, Any]]] = {"embedding": [], "rerank": [], "quantization": []}
 
     embedding = load_folder(results / "retrieval")
     if embedding:

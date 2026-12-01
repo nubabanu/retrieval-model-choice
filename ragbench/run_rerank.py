@@ -9,7 +9,9 @@ for the fixed subset of RERANK_QUERIES queries; the rest of the list stays.
 
 import argparse
 import json
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from ragbench import data, metrics, settings
 from ragbench.fetch import fetch_model
@@ -17,13 +19,13 @@ from ragbench.machine import Timer, describe, latency_summary, peak_memory_bytes
 from ragbench.run_embed import weight_bytes
 
 
-def rerank_one(scores, candidates: list[str], rest: list[str]) -> list[str]:
+def rerank_one(scores: Sequence[float], candidates: list[str], rest: list[str]) -> list[str]:
     """Candidates sorted by score, best first (ties keep the first-stage order), then the rest unchanged."""
     order = sorted(range(len(candidates)), key=lambda i: -float(scores[i]))
     return [candidates[i] for i in order] + rest
 
 
-def run(key: str, first_stage: str, out: Path, cache: Path, smoke: bool) -> dict:
+def run(key: str, first_stage: str, out: Path, cache: Path, smoke: bool) -> dict[str, Any]:
     import torch
     from sentence_transformers import CrossEncoder
 

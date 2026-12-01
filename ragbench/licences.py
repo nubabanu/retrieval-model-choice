@@ -15,6 +15,7 @@ import json
 import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 MS_MARCO_TERMS = (
     "The MS MARCO datasets are intended for non-commercial research purposes only "
@@ -197,7 +198,7 @@ ENTRIES = [
 ]
 
 
-def card_metadata(repo: str, kind: str, revision: str) -> dict:
+def card_metadata(repo: str, kind: str, revision: str) -> dict[str, Any]:
     url = f"https://huggingface.co/api/{'datasets' if kind == 'dataset' else 'models'}/{repo}/revision/{revision}"
     request = urllib.request.Request(url, headers={"User-Agent": "python-urllib"})
     with urllib.request.urlopen(request, timeout=60) as response:
@@ -211,7 +212,7 @@ def card_metadata(repo: str, kind: str, revision: str) -> dict:
     }
 
 
-def check(out: Path = Path("results/licence-check.json")) -> list[dict]:
+def check(out: Path = Path("results/licence-check.json")) -> list[dict[str, Any]]:
     rows = []
     for entry in ENTRIES:
         fetched = card_metadata(entry["repo"], entry["kind"], entry["revision"])

@@ -5,7 +5,7 @@ work for any number, so that the tests can check them on hand-made cases.
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 
 def dcg_at_k(ranking: Sequence[str], relevant: set[str], k: int) -> float:
@@ -36,7 +36,7 @@ def mrr_at_k(ranking: Sequence[str], relevant: set[str], k: int = 10) -> float:
     return 0.0
 
 
-METRICS = {
+METRICS: dict[str, Callable[[Sequence[str], set[str]], float]] = {
     "ndcg@10": lambda ranking, relevant: ndcg_at_k(ranking, relevant, 10),
     "recall@10": lambda ranking, relevant: recall_at_k(ranking, relevant, 10),
     "recall@20": lambda ranking, relevant: recall_at_k(ranking, relevant, 20),
@@ -45,10 +45,10 @@ METRICS = {
 }
 
 
-def per_query(rankings: dict[str, Sequence[str]], qrels: dict[str, set[str]]) -> dict[str, dict[str, float]]:
+def per_query(rankings: Mapping[str, Sequence[str]], qrels: Mapping[str, set[str]]) -> dict[str, dict[str, float]]:
     """Every metric for every query: {metric: {query_id: value}}."""
     return {name: {qid: function(rankings[qid], qrels[qid]) for qid in rankings} for name, function in METRICS.items()}
 
 
-def means(values: dict[str, dict[str, float]]) -> dict[str, float]:
+def means(values: Mapping[str, Mapping[str, float]]) -> dict[str, float]:
     return {name: sum(per.values()) / len(per) for name, per in values.items()}

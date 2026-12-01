@@ -1,6 +1,6 @@
 name: ci
 
-# Unit tests, lint, and a smoke run of every step on a few queries.
+# Unit tests, lint, static types, module contracts, and a smoke run of every step on a few queries.
 # The full benchmark is not run here: it runs on a local CPU (see the README).
 on:
   push:
@@ -12,6 +12,7 @@ on:
       - "requirements*.txt"
       - "pyproject.toml"
       - ".github/workflows/ci.yml"
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -27,29 +28,47 @@ env:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.12"
       - name: Install (PyTorch for CPU first, so that pip does not fetch the CUDA build)
         run: |
           pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements-dev.txt
-      - name: Lint
+      - name: Lint and format
         run: |
           ruff check .
           ruff format --check .
+      - name: Types, dead code, and module boundaries
+        run: |
+          mypy
+          vulture
+          lint-imports
       - name: Unit tests
         run: pytest -q
       - name: The derived data still matches its manifest
         run: python -c "from ragbench import data; data.verify(__import__('pathlib').Path('data/germandpr-test'))"
       - name: Smoke run (8 queries, small models; downloads about 1.7 GB of weights)
         run: python -m ragbench smoke
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
           name: smoke-results
           path: output-smoke/
+
+  dependency-review:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec  # v5.0.1
+        with:
+          fail-on-severity: high

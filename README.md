@@ -112,7 +112,7 @@ The five variants:
 What you gain, what it costs:
 
 - **int8 storage is free if the query stays float.** The index becomes 4 times smaller and nDCG@10 does not move (e5-base 80.3 against 80.3; the difference is inside -0.0 to +0.1).
-- **The same int8 index costs 5 points for the e5 models if the query is rounded too.** e5-base loses 5.0 points (interval -6.4 to -3.5), e5-small 4.7. Both rows use the same 1-byte passage codes, so the loss comes from how the score is computed: every dimension has its own step size and offset, and a dot product of the raw int8 numbers ignores them. How the score is computed matters more than the 8 bits. For minilm-paraphrase the same loss is 0.8 points and not resolved; why the models differ was not examined.
+- **The same int8 index costs 5 points for the e5 models if the query is rounded too.** e5-base loses 5.0 points (interval -6.4 to -3.5), e5-small 4.7. Both rows use the same 1-byte passage codes, so the loss comes from how the score is computed: `quantize_embeddings` fits an asymmetric `[min_d, max_d]` range per dimension, and a raw `int8 x int8` dot product ignores both the per-dimension step weights `step_d^2` and the non-zero offset cross-terms (unlike symmetric per-vector `absmax` quantization with zero-point 0, or dequantizing against a float query). How the score is computed matters more than the 8 bits. For minilm-paraphrase the same loss is 0.8 points and not resolved; why the models differ was not examined.
 - **Binary alone costs a lot for the e5 models.** e5-base loses 16.5 points, e5-small 38.2. minilm-paraphrase, also with 384 dimensions, loses 5.9. So the loss depends on the model, not only on the number of bits.
 - **Binary plus rescoring keeps most of the quality for e5-base.** It loses 2.1 points (interval -3.1 to -1.2) for an index 32 times smaller. Recall@100 still falls from 100.0 to 97.5: rescoring reorders only the first 40, so a passage the binary search ranks lower stays where it is. For e5-small the loss stays large (13.0 points).
 - **On this corpus size none of this matters for memory.** 2876 passages take 8.8 MB in float32 with e5-base. It matters at millions of passages: per passage e5-base needs 3072 bytes in float32, 768 in int8 and 96 in binary (bytes per passage as in the table; no index of that size was built).
@@ -123,7 +123,7 @@ What you gain, what it costs:
 The code is ready and was planned with two rerankers (bge-reranker-v2-m3, mmarco-mMiniLMv2) on the 20 best passages of the first stage, and one guard (protectai/deberta-v3-base-prompt-injection-v2) on deepset/prompt-injections with German and English examples counted separately.
 None of them ran. On 25 November 2026 from about 12:50 until at least 13:30 (local time), the storage server that Hugging Face sends model files from (`us.aws.cdn.hf.co`) did not answer from this machine: every connection timed out, with Hugging Face's own transfer protocol (xet) and without it. The Hub's API itself answered, so the cards and revisions could be read and checked, but no weights could be downloaded after the first three models.
 For the same reason granite-embedding-278m-multilingual and bge-m3 were not measured.
-`python -m ragbench all` runs everything once the files can be downloaded. The rerank and guard code is covered only by the unit tests of its helper functions, not by a real run (see Limits).
+`python -m ragbench all` runs everything once the files can be downloaded. In CI (`python -m ragbench smoke`, [CI run 46297984517](https://github.com/zuhalsicim/retrieval-model-choice/actions/runs/46297984517)), the rerank (`mmarco-minilm`) and guard (`protectai-v2`) steps run end to end on 8 queries and 8 texts; the full 300-query rerank and full guard split were not run on the local laptop (see Limits).
 
 ## Licences
 
@@ -267,8 +267,7 @@ Every model runs in its own process, so that the peak memory is its own.
 - **Questions are clustered.** 1025 questions ask about 192 distinct passages. The clustered statistics take this into account; they are wider, and that is why e5-base against e5-small is not resolved.
 - **No correction for multiple testing.** There are 28 comparisons in `results/comparisons.json`. The conclusions above rest on differences with p = 0.0001 or on intervals far from 0, not on borderline cases.
 - **Speed is one run on one laptop CPU**, AMD Ryzen 7 5800HS, whose power settings were not controlled. Other machines will differ.
-- **The rerank and guard code has not run end to end.** Its helper functions are unit-tested (`rerank_one`, `wilson_interval`, `guess_language`), and the `CrossEncoder` calls were checked against the installed sentence-transformers, but no reranker and no classifier was loaded. The first real run may still find a bug.
-- **CI has not run yet.** GitHub did not answer from this machine on the day, so the repository was not pushed and the workflow is untested.
+- **The full rerank and guard benchmarks were not run on the laptop.** On GitHub Actions ([CI run 46297984517](https://github.com/zuhalsicim/retrieval-model-choice/actions/runs/46297984517)), `python -m ragbench smoke` executes embedding (`e5-small`), cross-encoder reranking (`mmarco-minilm`), quantization, and the prompt-injection classifier (`protectai-v2`) end to end on 8 queries and 8 texts, alongside unit tests for `rerank_one`, `wilson_interval`, and `guess_language`. The full 300-query reranking run and full 662-row guard run remain unmeasured on the laptop CPU.
 - **The language split of the guard data would be a guess.** deepset/prompt-injections has no language column; `ragbench/language.py` counts German and English function words. It is tested on four sentences, not validated.
 
 ## How to reproduce
@@ -288,8 +287,7 @@ ruff check . && ruff format --check .
 ```
 
 A new run overwrites `results/`. The tables in this README are the output of `python -m ragbench report`.
-CI (`.github/workflows/ci.yml`) runs lint, the unit tests, the manifest check and `python -m ragbench smoke`: 8 queries against 206 passages with e5-small, then mmarco-minilm and the guard on 8 texts. It does not run the benchmark.
-The embedding and quantization parts of the smoke run were run on this machine; the rerank and guard parts were not, because their models could not be downloaded. The CI workflow has not run yet (see Limits).
+CI (`.github/workflows/ci.yml`) runs lint, strict static type checks, module-boundary contracts, the unit tests, the manifest check and `python -m ragbench smoke`: 8 queries against 206 passages with e5-small, then mmarco-minilm and the guard on 8 texts ([CI run 46297984517](https://github.com/zuhalsicim/retrieval-model-choice/actions/runs/46297984517)). It does not run the full benchmark.
 
 ## Files
 

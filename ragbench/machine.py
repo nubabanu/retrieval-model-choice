@@ -4,6 +4,7 @@ import platform
 import sys
 import time
 from importlib import metadata
+from typing import Any, Self
 
 import numpy as np
 import psutil
@@ -12,8 +13,8 @@ import psutil
 def peak_memory_bytes() -> int:
     """The most RAM this process has held so far (peak working set on Windows, VmHWM on Linux)."""
     info = psutil.Process().memory_info()
-    if hasattr(info, "peak_wset"):  # Windows
-        return int(info.peak_wset)
+    if sys.platform == "win32":
+        return int(getattr(info, "peak_wset", info.rss))
     import resource  # Linux and macOS; ru_maxrss is in kilobytes on Linux
 
     return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) * 1024
@@ -35,10 +36,10 @@ def cpu_name() -> str:
     return platform.processor()
 
 
-def describe() -> dict:
+def describe() -> dict[str, Any]:
     import torch
 
-    versions = {}
+    versions: dict[str, str | None] = {}
     for package in ("torch", "transformers", "sentence-transformers", "numpy", "huggingface_hub"):
         try:
             versions[package] = metadata.version(package)
@@ -57,7 +58,7 @@ def describe() -> dict:
     }
 
 
-def latency_summary(seconds: list[float]) -> dict:
+def latency_summary(seconds: list[float]) -> dict[str, Any]:
     """Median, 95th percentile and mean of a list of times, in milliseconds."""
     ms = np.asarray(seconds) * 1000
     return {
@@ -71,10 +72,11 @@ def latency_summary(seconds: list[float]) -> dict:
 class Timer:
     """with Timer() as t: ...; t.seconds"""
 
-    def __enter__(self):
+    seconds: float
+
+    def __enter__(self) -> Self:
         self._start = time.perf_counter()
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(self, *_exc: object) -> None:
         self.seconds = time.perf_counter() - self._start
-        return False

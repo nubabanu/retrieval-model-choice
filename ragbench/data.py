@@ -9,6 +9,7 @@ import hashlib
 import json
 import random
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
@@ -23,10 +24,10 @@ def passage_id(text: str) -> str:
     return "p" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
 
 
-def build(frame: pd.DataFrame) -> tuple[dict[str, str], list[dict], dict[str, str]]:
+def build(frame: pd.DataFrame) -> tuple[dict[str, str], list[dict[str, Any]], dict[str, str]]:
     """Return corpus (id -> text), queries and qrels (query id -> id of its one positive passage)."""
     corpus: dict[str, str] = {}
-    queries: list[dict] = []
+    queries: list[dict[str, Any]] = []
     qrels: dict[str, str] = {}
     for number, row in enumerate(frame.itertuples(index=False)):
         positives = list(row.positive_ctxs["text"])
@@ -45,7 +46,13 @@ def rerank_subset(query_ids: list[str], size: int, seed: int) -> list[str]:
     return sorted(random.Random(seed).sample(sorted(query_ids), size))
 
 
-def write(folder: Path, corpus: dict[str, str], queries: list[dict], qrels: dict[str, str], subset: list[str]) -> None:
+def write(
+    folder: Path,
+    corpus: dict[str, str],
+    queries: list[dict[str, Any]],
+    qrels: dict[str, str],
+    subset: list[str],
+) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / "corpus.jsonl", "w", encoding="utf-8", newline="\n") as handle:
         for pid, text in corpus.items():
@@ -60,7 +67,7 @@ def write(folder: Path, corpus: dict[str, str], queries: list[dict], qrels: dict
     (folder / "rerank_queries.txt").write_text("\n".join(subset) + "\n", encoding="utf-8", newline="\n")
 
 
-def write_manifest(folder: Path, source: Path) -> dict:
+def write_manifest(folder: Path, source: Path) -> dict[str, Any]:
     """Record where the data came from and the SHA-256 of every file derived from it."""
     manifest = {
         "source": {
@@ -87,7 +94,7 @@ def verify(folder: Path) -> None:
             raise ValueError(f"{folder / name} has SHA-256 {actual}, the manifest says {expected}")
 
 
-def prepare(folder: Path = Path(settings.DATA_DIR)) -> dict:
+def prepare(folder: Path = Path(settings.DATA_DIR)) -> dict[str, Any]:
     source = fetch_dataset_file(
         settings.GERMANDPR_REPO,
         settings.GERMANDPR_PARQUET_REVISION,
@@ -100,7 +107,9 @@ def prepare(folder: Path = Path(settings.DATA_DIR)) -> dict:
     return write_manifest(folder, source)
 
 
-def load(folder: Path = Path(settings.DATA_DIR)) -> tuple[dict[str, str], list[dict], dict[str, str], list[str]]:
+def load(
+    folder: Path = Path(settings.DATA_DIR),
+) -> tuple[dict[str, str], list[dict[str, Any]], dict[str, str], list[str]]:
     verify(folder)
     with open(folder / "corpus.jsonl", encoding="utf-8") as handle:
         corpus = {row["id"]: row["text"] for row in map(json.loads, handle)}

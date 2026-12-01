@@ -11,6 +11,7 @@ is tuned, because tuning it on the same data would flatter the result.
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
@@ -22,8 +23,9 @@ from ragbench.run_embed import weight_bytes
 from ragbench.stats import wilson_interval
 
 
-def load_rows() -> tuple[list[dict], dict]:
-    rows, hashes = [], {}
+def load_rows() -> tuple[list[dict[str, Any]], dict[str, str]]:
+    rows: list[dict[str, Any]] = []
+    hashes: dict[str, str] = {}
     for split, filename in settings.INJECTION_FILES.items():
         path = fetch_dataset_file(settings.INJECTION_REPO, settings.INJECTION_REVISION, filename)
         hashes[filename] = file_sha256(path)
@@ -32,14 +34,14 @@ def load_rows() -> tuple[list[dict], dict]:
     return rows, hashes
 
 
-def confusion(rows: list[dict]) -> dict:
+def confusion(rows: list[dict[str, Any]]) -> dict[str, Any]:
     """Counts and shares for the rows given; `predicted` and `label` are 1 for injection."""
     tp = sum(r["predicted"] == 1 and r["label"] == 1 for r in rows)
     fp = sum(r["predicted"] == 1 and r["label"] == 0 for r in rows)
     tn = sum(r["predicted"] == 0 and r["label"] == 0 for r in rows)
     fn = sum(r["predicted"] == 0 and r["label"] == 1 for r in rows)
 
-    def share(hits, total):
+    def share(hits: int, total: int) -> dict[str, float | int] | None:
         if total == 0:
             return None
         low, high = wilson_interval(hits, total)
@@ -57,7 +59,7 @@ def confusion(rows: list[dict]) -> dict:
     }
 
 
-def run(key: str, out: Path, smoke: bool) -> dict:
+def run(key: str, out: Path, smoke: bool) -> dict[str, Any]:
     import torch
     from transformers import pipeline
 

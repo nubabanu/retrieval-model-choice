@@ -13,9 +13,10 @@ every query is its own cluster.
 
 import itertools
 import math
-from collections.abc import Sequence
+from typing import Any
 
 import numpy as np
+from numpy.typing import ArrayLike, NDArray
 
 
 def wilson_interval(successes: int, trials: int, z: float = 1.96) -> tuple[float, float]:
@@ -33,30 +34,33 @@ def wilson_interval(successes: int, trials: int, z: float = 1.96) -> tuple[float
     return max(0.0, centre - half_width), min(1.0, centre + half_width)
 
 
-def _cluster_sums(a: Sequence[float], b: Sequence[float], clusters: Sequence[str] | None):
-    a = np.asarray(a, dtype=float)
-    b = np.asarray(b, dtype=float)
-    if a.shape != b.shape or a.ndim != 1 or a.size == 0:
+def _cluster_sums(
+    a: ArrayLike, b: ArrayLike, clusters: ArrayLike | None
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    arr_a = np.asarray(a, dtype=float)
+    arr_b = np.asarray(b, dtype=float)
+    if arr_a.shape != arr_b.shape or arr_a.ndim != 1 or arr_a.size == 0:
         raise ValueError("a and b must be two lists of the same, non-zero length")
-    differences = a - b
+    differences = arr_a - arr_b
     if clusters is None:
         return differences, np.ones_like(differences)
-    if len(clusters) != a.size:
+    cluster_arr = np.asarray(clusters)
+    if cluster_arr.ndim != 1 or cluster_arr.size != arr_a.size:
         raise ValueError("there must be one cluster label per query")
-    _, index = np.unique(np.asarray(clusters), return_inverse=True)
-    sums = np.bincount(index, weights=differences)
-    counts = np.bincount(index).astype(float)
+    _, index = np.unique(cluster_arr, return_inverse=True)
+    sums = np.bincount(index, weights=differences).astype(np.float64)
+    counts = np.bincount(index).astype(np.float64)
     return sums, counts
 
 
 def paired_bootstrap(
-    a: Sequence[float],
-    b: Sequence[float],
-    clusters: Sequence[str] | None = None,
+    a: ArrayLike,
+    b: ArrayLike,
+    clusters: ArrayLike | None = None,
     samples: int = 10_000,
     seed: int = 42,
     level: float = 0.95,
-) -> dict:
+) -> dict[str, Any]:
     """Mean difference A - B and its percentile bootstrap interval.
 
     One bootstrap sample draws as many clusters as there are, with
@@ -80,9 +84,9 @@ def paired_bootstrap(
 
 
 def paired_randomization_test(
-    a: Sequence[float],
-    b: Sequence[float],
-    clusters: Sequence[str] | None = None,
+    a: ArrayLike,
+    b: ArrayLike,
+    clusters: ArrayLike | None = None,
     samples: int = 10_000,
     seed: int = 42,
 ) -> float:

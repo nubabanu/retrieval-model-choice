@@ -2,6 +2,8 @@
 name = "ragbench"
 version = "0.1.0"
 description = "Choosing embedding and reranking models for German retrieval: quality, licence, cost and speed on a CPU"
+readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.12"
 
 [tool.pytest.ini_options]
@@ -13,8 +15,76 @@ line-length = 120
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C90", "PL", "RUF"]
+ignore = [
+    "PLC0415",  # heavy ML runtime imports (torch, sentence_transformers) stay inside run() functions so CLI/tests stay fast
+    "PLR0913",  # explicit benchmark/statistical parameters are clearer than wrapper dicts
+    "PLR0914",  # benchmark runner functions collect timing, memory, and metric locals in one place
+    "PLR0917",  # positional statistical/search parameters match call sites in tests
+    "PLR2004",  # small mathematical constants (e.g. 16 exact sign-flip cluster cutoff, 255 int8 steps)
+    "RUF001",   # German umlauts and quotation marks in README/language strings
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
 
 [tool.ruff.lint.per-file-ignores]
 # The word lists read better as one string each.
 "ragbench/language.py" = ["SIM905"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["ragbench", "tests"]
+strict = true
+
+[[tool.mypy.overrides]]
+module = [
+    "huggingface_hub.*",
+    "pandas.*",
+    "psutil.*",
+    "sentence_transformers.*",
+    "torch.*",
+    "transformers.*",
+]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = [
+    "test_metrics",
+    "test_search_and_data",
+    "test_stats",
+]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
+
+[tool.vulture]
+paths = ["ragbench"]
+min_confidence = 80
+
+[tool.importlinter]
+root_package = "ragbench"
+
+[[tool.importlinter.contracts]]
+name = "Layered benchmark and reporting architecture"
+type = "layers"
+layers = [
+    "ragbench.__main__",
+    "ragbench.report | ragbench.run_rerank | ragbench.run_guard | ragbench.run_quant",
+    "ragbench.compare | ragbench.run_embed",
+    "ragbench.data | ragbench.licences | ragbench.machine | ragbench.metrics | ragbench.search | ragbench.stats | ragbench.language",
+    "ragbench.fetch",
+    "ragbench.settings",
+]
+
+[[tool.importlinter.contracts]]
+name = "Domain metric, search, statistics, and licence modules stay independent"
+type = "independence"
+modules = [
+    "ragbench.metrics",
+    "ragbench.search",
+    "ragbench.stats",
+    "ragbench.language",
+    "ragbench.licences",
+    "ragbench.machine",
+]

@@ -16,7 +16,9 @@ import argparse
 import json
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from ragbench import settings
 
@@ -33,59 +35,70 @@ def embed(keys: list[str], out: str = "results", smoke: bool = False) -> None:
         step("run_embed", key, "--out", f"{out}/retrieval", *(["--smoke"] if smoke else []))
 
 
+def _run_smoke() -> None:
+    from ragbench import data
+
+    out = "output-smoke"
+    data.verify(Path(settings.DATA_DIR))
+    embed([settings.SMOKE_EMBEDDER], out, smoke=True)
+    step(
+        "run_rerank",
+        settings.SMOKE_RERANKER,
+        "--first-stage",
+        settings.SMOKE_EMBEDDER,
+        "--out",
+        f"{out}/rerank",
+        "--smoke",
+    )
+    step("run_quant", settings.SMOKE_EMBEDDER, "--out", f"{out}/quantization", "--smoke")
+    for guard in settings.GUARDS:
+        step("run_guard", guard.key, "--out", f"{out}/guard", "--smoke")
+    check_smoke(Path(out))
+
+
+def _dispatch(command: str, keys: list[str]) -> bool:
+    from ragbench import compare, data, licences, report
+
+    simple: dict[str, Callable[[], Any]] = {
+        "prepare": lambda: print(json.dumps(data.prepare(), indent=2)),
+        "compare": compare.run,
+        "report": report.main,
+        "licences": lambda: [print(row) for row in licences.check()],
+    }
+    if command in simple:
+        simple[command]()
+    elif command == "embed":
+        embed(keys)
+    elif command == "rerank":
+        first = compare.first_stage()
+        for key in keys or [r.key for r in settings.RERANKERS]:
+            step("run_rerank", key, "--first-stage", first)
+    elif command == "quantize":
+        stored = [e.key for e in settings.EMBEDDERS if (Path("cache") / f"{e.key}.corpus.npy").exists()]
+        for key in keys or stored:
+            step("run_quant", key)
+    elif command == "guard":
+        for key in keys or [g.key for g in settings.GUARDS]:
+            step("run_guard", key)
+    else:
+        return False
+    return True
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m ragbench")
     parser.add_argument("command")
     parser.add_argument("keys", nargs="*")
     args = parser.parse_args()
 
-    from ragbench import compare, data, licences, report
-
-    if args.command == "prepare":
-        print(json.dumps(data.prepare(), indent=2))
-    elif args.command == "embed":
-        embed(args.keys)
-    elif args.command == "rerank":
-        first = compare.first_stage()
-        for key in args.keys or [r.key for r in settings.RERANKERS]:
-            step("run_rerank", key, "--first-stage", first)
-    elif args.command == "quantize":
-        # Every embedding model with stored vectors; it costs seconds, no model is loaded.
-        stored = [e.key for e in settings.EMBEDDERS if (Path("cache") / f"{e.key}.corpus.npy").exists()]
-        for key in args.keys or stored:
-            step("run_quant", key)
-    elif args.command == "guard":
-        for key in args.keys or [g.key for g in settings.GUARDS]:
-            step("run_guard", key)
-    elif args.command == "compare":
-        compare.run()
-    elif args.command == "report":
-        report.main()
-    elif args.command == "licences":
-        for row in licences.check():
-            print(row)
-    elif args.command == "all":
+    if _dispatch(args.command, args.keys):
+        return
+    if args.command == "all":
         embed([])
-        main_steps = ["rerank", "quantize", "guard", "compare", "report"]
-        for command in main_steps:
+        for command in ("rerank", "quantize", "guard", "compare", "report"):
             subprocess.run([sys.executable, "-m", "ragbench", command], check=True)
     elif args.command == "smoke":
-        out = "output-smoke"
-        data.verify(Path(settings.DATA_DIR))
-        embed([settings.SMOKE_EMBEDDER], out, smoke=True)
-        step(
-            "run_rerank",
-            settings.SMOKE_RERANKER,
-            "--first-stage",
-            settings.SMOKE_EMBEDDER,
-            "--out",
-            f"{out}/rerank",
-            "--smoke",
-        )
-        step("run_quant", settings.SMOKE_EMBEDDER, "--out", f"{out}/quantization", "--smoke")
-        for guard in settings.GUARDS:
-            step("run_guard", guard.key, "--out", f"{out}/guard", "--smoke")
-        check_smoke(Path(out))
+        _run_smoke()
     else:
         parser.error(f"unknown command {args.command}")
 

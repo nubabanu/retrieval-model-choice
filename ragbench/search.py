@@ -6,33 +6,38 @@ passages would use an approximate index; this benchmark measures the
 models, not the index.
 """
 
+from typing import Any
+
 import numpy as np
+from numpy.typing import NDArray
 
 
-def top_k(scores: np.ndarray, k: int) -> np.ndarray:
+def top_k(scores: np.ndarray[Any, Any], k: int) -> NDArray[np.intp]:
     """Indices of the k highest scores per row, best first. Ties go to the lower index."""
-    scores = np.atleast_2d(scores)
-    k = min(k, scores.shape[1])
+    scores_2d = np.atleast_2d(scores)
+    k = min(k, int(scores_2d.shape[1]))
     # argsort of the negated scores with a stable sort keeps ties in index order.
-    return np.argsort(-scores, axis=1, kind="stable")[:, :k]
+    return np.argsort(-scores_2d, axis=1, kind="stable")[:, :k]
 
 
-def dot_scores(queries: np.ndarray, corpus: np.ndarray) -> np.ndarray:
+def dot_scores(queries: np.ndarray[Any, Any], corpus: np.ndarray[Any, Any]) -> NDArray[np.float32]:
     """Dot products. For normalized vectors this is the cosine similarity."""
-    return np.atleast_2d(queries).astype(np.float32) @ corpus.astype(np.float32).T
+    res: NDArray[np.float32] = np.atleast_2d(queries).astype(np.float32) @ corpus.astype(np.float32).T
+    return res
 
 
-def int8_scores(queries: np.ndarray, corpus: np.ndarray) -> np.ndarray:
+def int8_scores(queries: np.ndarray[Any, Any], corpus: np.ndarray[Any, Any]) -> NDArray[np.int32]:
     """Dot products of int8 vectors, computed in int32 so that nothing overflows."""
-    return np.atleast_2d(queries).astype(np.int32) @ corpus.astype(np.int32).T
+    res: NDArray[np.int32] = np.atleast_2d(queries).astype(np.int32) @ corpus.astype(np.int32).T
+    return res
 
 
-def int8_ranges(corpus: np.ndarray) -> np.ndarray:
+def int8_ranges(corpus: np.ndarray[Any, Any]) -> NDArray[np.float32]:
     """Per dimension the smallest and largest value over the corpus: shape (2, dims)."""
     return np.stack([corpus.min(axis=0), corpus.max(axis=0)]).astype(np.float32)
 
 
-def dequantize_int8(values: np.ndarray, ranges: np.ndarray) -> np.ndarray:
+def dequantize_int8(values: np.ndarray[Any, Any], ranges: np.ndarray[Any, Any]) -> NDArray[np.float32]:
     """Turn int8 codes back into floats: the middle of the step each code stands for.
 
     quantize_embeddings maps x to floor((x - start) / step) - 128 with
@@ -41,26 +46,27 @@ def dequantize_int8(values: np.ndarray, ranges: np.ndarray) -> np.ndarray:
     start = ranges[0]
     step = (ranges[1] - start) / 255
     step = np.where(step == 0, 1, step)
-    return (start + (values.astype(np.float32) + 128.5) * step).astype(np.float32)
+    res: NDArray[np.float32] = (start + (values.astype(np.float32) + 128.5) * step).astype(np.float32)
+    return res
 
 
-def hamming_distances(queries: np.ndarray, corpus: np.ndarray) -> np.ndarray:
+def hamming_distances(queries: np.ndarray[Any, Any], corpus: np.ndarray[Any, Any]) -> NDArray[np.int32]:
     """Number of differing bits between packed binary vectors (uint8, 8 dimensions per byte)."""
-    queries = np.atleast_2d(queries)
-    out = np.empty((queries.shape[0], corpus.shape[0]), dtype=np.int32)
-    for row, query in enumerate(queries):
+    queries_2d = np.atleast_2d(queries)
+    out = np.empty((queries_2d.shape[0], corpus.shape[0]), dtype=np.int32)
+    for row, query in enumerate(queries_2d):
         out[row] = np.bitwise_count(np.bitwise_xor(corpus, query)).sum(axis=1)
     return out
 
 
 def binary_then_rescore(
-    query_float: np.ndarray,
-    query_bits: np.ndarray,
-    corpus_bits: np.ndarray,
-    corpus_rescore: np.ndarray,
+    query_float: np.ndarray[Any, Any],
+    query_bits: np.ndarray[Any, Any],
+    corpus_bits: np.ndarray[Any, Any],
+    corpus_rescore: np.ndarray[Any, Any],
     depth: int,
     k: int,
-) -> np.ndarray:
+) -> NDArray[np.intp]:
     """Binary search for `depth` candidates, then reorder them with the float query against `corpus_rescore`.
 
     This is the usual pattern: the small binary index sits in memory, the

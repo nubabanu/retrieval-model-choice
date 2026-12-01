@@ -5,6 +5,7 @@ python -m ragbench report [results]
 
 import json
 from pathlib import Path
+from typing import Any
 
 from ragbench.compare import licence_verdict, load_folder
 from ragbench.licences import ENTRIES
@@ -66,7 +67,7 @@ def retrieval_table(results: Path) -> str:
     return table(header, rows)
 
 
-def comparison_table(items: list[dict]) -> str:
+def comparison_table(items: list[dict[str, Any]]) -> str:
     rows = [
         [
             c["comparison"],
@@ -154,7 +155,7 @@ def guard_table(results: Path) -> str:
             if not c["rows"]:
                 continue
 
-            def show(share):
+            def show(share: dict[str, float] | None) -> str:
                 if share is None:
                     return "-"
                 return f"{pct(share['value'])} ({pct(share['low'])} to {pct(share['high'])})"
