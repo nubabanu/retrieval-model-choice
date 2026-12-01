@@ -12,7 +12,7 @@ SKIP = ["onnx/*", "openvino/*", "*.h5", "*.msgpack", "*.ot", "imgs/*", "images/*
 
 def model_files(repo: str, revision: str) -> list[str]:
     """Return the patterns of the files a model needs: safetensors if there are any, else the .bin file."""
-    names = [s.rfilename for s in HfApi().model_info(repo, revision=revision).siblings]
+    names = [s.rfilename for s in HfApi().model_info(repo, revision=revision).siblings or []]
     has_safetensors = any(n.endswith(".safetensors") for n in names)
     skip = SKIP + (["*.bin", "*.pt"] if has_safetensors else ["*.pt"])
     return skip

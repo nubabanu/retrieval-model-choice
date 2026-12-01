@@ -50,7 +50,7 @@ def test_int8_round_trip_is_within_half_a_step():
     rng = np.random.default_rng(0)
     corpus = rng.normal(size=(500, 16)).astype(np.float32)
     ranges = int8_ranges(corpus)
-    codes = quantize_embeddings(corpus, "int8", ranges=ranges)
+    codes = np.asarray(quantize_embeddings(corpus, "int8", ranges=ranges))
     back = dequantize_int8(codes, ranges)
     step = (ranges[1] - ranges[0]) / 255
     # The maximum of each dimension falls on the edge of the last step, so allow one full step there.

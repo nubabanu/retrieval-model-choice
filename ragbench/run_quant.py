@@ -44,14 +44,14 @@ def quantize(corpus: np.ndarray[Any, Any], queries: np.ndarray[Any, Any]) -> dic
     from sentence_transformers.util.quantization import quantize_embeddings
 
     ranges = int8_ranges(corpus)
-    corpus_int8 = quantize_embeddings(corpus, "int8", ranges=ranges)
+    corpus_int8 = np.asarray(quantize_embeddings(corpus, "int8", ranges=ranges))
     return {
         "ranges": ranges,
         "corpus_int8": corpus_int8,
         "corpus_dequantized": dequantize_int8(corpus_int8, ranges),
-        "queries_int8": quantize_embeddings(queries, "int8", ranges=ranges),
-        "corpus_bits": quantize_embeddings(corpus, "ubinary"),
-        "queries_bits": quantize_embeddings(queries, "ubinary"),
+        "queries_int8": np.asarray(quantize_embeddings(queries, "int8", ranges=ranges)),
+        "corpus_bits": np.asarray(quantize_embeddings(corpus, "ubinary")),
+        "queries_bits": np.asarray(quantize_embeddings(queries, "ubinary")),
     }
 
 
