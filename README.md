@@ -318,3 +318,5 @@ CI (`.github/workflows/ci.yml`) runs lint, strict static type checks, module-bou
 - GermanDPR: Möller, Risch, Pietsch, *GermanQuAD and GermanDPR: Improving Non-English Question Answering and Passage Retrieval*, 2021, <https://arxiv.org/abs/2104.12741>. CC BY 4.0. The files in `data/germandpr-test/` are derived from its test split: passages deduplicated and given ids, questions numbered, one relevance label per question. Nothing else is changed.
 - deepset/prompt-injections: card states Apache-2.0 and CC BY 4.0 (see the licence table). This repository contains none of its texts; the result file holds row ids, labels and decisions only.
 - The models: see the licence table. This repository contains no model weights.
+
+**Author:** [Zuhal Karadavut (Zuhal Sicim · @zuhalsicim)](https://zuhalsicimkaradavut.com)
