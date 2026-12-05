@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Paired comparisons of two systems on the same queries.
 
 Both functions take one value per query for system A and for system B, in

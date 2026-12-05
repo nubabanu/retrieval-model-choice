@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """The licence check: what each model card and dataset card says at the pinned revision.
 
 `commercial` is the verdict for use in a product:

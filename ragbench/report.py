@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Print the tables of the README from the result files. Nothing in the README is typed in by hand.
 
 python -m ragbench report [results]

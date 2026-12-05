@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Exact search over a small corpus with numpy: float32, int8 and binary vectors.
 
 The corpus has 2876 passages, so a flat index (compare the query with every

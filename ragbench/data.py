@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Build the retrieval test data from GermanDPR and keep a SHA-256 manifest of every derived file.
 
 The corpus is every distinct passage of the test split: the positive passage

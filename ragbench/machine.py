@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """What the machine is, how long things take, and how much memory a process held at most."""
 
 import platform

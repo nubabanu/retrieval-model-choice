@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """A small, transparent guess whether a short text is German or English.
 
 The prompt-injection data has no language column. This counts common

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Quantize the stored embeddings of one model and measure what it costs in retrieval quality.
 
 python -m ragbench.run_quant e5-base [--out results/quantization]

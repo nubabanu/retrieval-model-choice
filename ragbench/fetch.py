@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Download files from the Hugging Face Hub at a fixed revision, and nothing more than needed."""
 
 import hashlib

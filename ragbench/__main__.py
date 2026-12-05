@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """One command line for every step.
 
 python -m ragbench prepare      build data/germandpr-test from GermanDPR and write its manifest

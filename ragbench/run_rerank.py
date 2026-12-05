@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Rerank the first stage's top passages with one cross-encoder. One reranker per process.
 
 python -m ragbench.run_rerank bge-reranker-v2-m3 --first-stage granite-278m [--out results] [--smoke]

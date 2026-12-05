@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Run one embedding model: encode the corpus, search, score, and time it. One model per process.
 
 python -m ragbench.run_embed e5-base [--out results] [--smoke]

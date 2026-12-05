@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Evaluate one prompt-injection classifier on deepset/prompt-injections, one text at a time.
 
 python -m ragbench.run_guard protectai-v2 [--out results/guard] [--smoke]

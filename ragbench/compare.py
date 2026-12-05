@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Zuhal Karadavut
+
 """Paired comparisons between the result files, written to results/comparisons.json.
 
 Every comparison uses the same queries for both sides and clusters the
