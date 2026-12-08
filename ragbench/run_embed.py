@@ -3,7 +3,7 @@
 
 """Run one embedding model: encode the corpus, search, score, and time it. One model per process.
 
-python -m ragbench.run_embed e5-base [--out results] [--smoke]
+python -m ragbench.run_embed e5-base [--out results] [--smoke] [--probe N]
 
 Every model runs in a process of its own, so that the peak memory belongs
 to that model alone.
@@ -183,13 +183,18 @@ def probe(key: str, passages: int, out: Path) -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("key", choices=[e.key for e in settings.EMBEDDERS])
-    parser.add_argument("--out", default="results/retrieval")
+    parser.add_argument("--out", default="results/retrieval", help="directory for the result JSON, including --probe")
     parser.add_argument("--cache", default="cache")
     parser.add_argument("--smoke", action="store_true")
-    parser.add_argument("--probe", type=int, default=0, help="speed only, on this many passages")
+    parser.add_argument(
+        "--probe",
+        type=int,
+        default=0,
+        help="speed only, on this many passages; write the JSON to --out",
+    )
     args = parser.parse_args()
     if args.probe:
-        result = probe(args.key, args.probe, Path("results/speed-probe"))
+        result = probe(args.key, args.probe, Path(args.out))
         print(f"{args.key}: {result['passages_per_second']:.2f} passages/s (probe)", flush=True)
         return
     result = run(args.key, Path(args.out), Path(args.cache), args.smoke)
