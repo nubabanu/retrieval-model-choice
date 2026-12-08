@@ -7,6 +7,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from ragbench import compare as compare_mod
+from ragbench import data as data_mod
 from ragbench.stats import (
     holm_rejections,
     paired_bootstrap,
@@ -137,6 +139,67 @@ def test_holm_stops_after_the_first_p_value_it_cannot_reject():
     assert holm_rejections([]) == []
     with pytest.raises(ValueError):
         holm_rejections([1.2])
+    with pytest.raises(ValueError):
+        holm_rejections([0.5, 1.2])
+    with pytest.raises(ValueError):
+        holm_rejections([0.5, float("nan")])
+
+
+def test_apply_holm_updates_resolved_flags():
+    rows = [
+        {"p_clustered": 0.001, "ci95_clustered": [0.02, 0.08], "resolved": True},
+        {"p_clustered": 0.04, "ci95_clustered": [0.01, 0.05], "resolved": True},
+        {"p_clustered": 0.04, "ci95_clustered": [0.01, 0.05], "resolved": True},
+    ]
+    compare_mod.apply_holm(rows)
+    assert [row["resolved"] for row in rows] == [True, False, False]
+
+    zero_crossing = [
+        {"p_clustered": 0.001, "ci95_clustered": [-0.01, 0.05], "resolved": False},
+    ]
+    compare_mod.apply_holm(zero_crossing)
+    assert zero_crossing[0]["resolved"] is False
+
+
+def test_compare_run_saves_holm_adjusted_resolutions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    retrieval_dir = tmp_path / "retrieval"
+    retrieval_dir.mkdir()
+    for name, score in (("model-a", 0.8), ("model-b", 0.7)):
+        payload = {
+            "means": {"ndcg@10": score},
+            "per_query": {"ndcg@10": {"q1": score}, "recall@100": {"q1": score}},
+        }
+        (retrieval_dir / f"{name}.json").write_text(json.dumps(payload), encoding="utf-8")
+
+    quant_dir = tmp_path / "quantization"
+    quant_dir.mkdir()
+    quant_payload = {
+        "variants": {
+            "float32": {"per_query": {"ndcg@10": {"q1": 0.8}, "recall@100": {"q1": 0.9}}},
+            "int8": {"per_query": {"ndcg@10": {"q1": 0.79}, "recall@100": {"q1": 0.89}}},
+        }
+    }
+    (quant_dir / "model-a.json").write_text(json.dumps(quant_payload), encoding="utf-8")
+
+    monkeypatch.setattr(data_mod, "load", lambda: (None, None, {"q1": "p1"}, None))
+    p_values = iter([0.001, 0.04, 0.04, 0.04])
+
+    def fake_compare(name, metric, a, b, clusters):
+        p = next(p_values)
+        return {
+            "comparison": name,
+            "metric": metric,
+            "ci95_clustered": [0.01, 0.05],
+            "p_clustered": p,
+            "resolved": p < 0.05,
+        }
+
+    monkeypatch.setattr(compare_mod, "compare", fake_compare)
+    compare_mod.run(tmp_path)
+
+    saved = json.loads((tmp_path / "comparisons.json").read_text(encoding="utf-8"))
+    saved_rows = saved["embedding"] + saved["rerank"] + saved["quantization"]
+    assert [row["resolved"] for row in saved_rows] == [True, False, False, False]
 
 
 def test_holm_matches_the_committed_resolutions():

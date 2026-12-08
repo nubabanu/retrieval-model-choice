@@ -124,12 +124,13 @@ def holm_rejections(p_values: Sequence[float], alpha: float = 0.05) -> list[bool
     """
     if not 0 < alpha <= 1:
         raise ValueError(f"alpha must be between 0 and 1, got {alpha}")
+    for p_value in p_values:
+        if not 0 <= p_value <= 1:
+            raise ValueError(f"p-value must be between 0 and 1, got {p_value}")
     ordered = sorted(enumerate(p_values), key=lambda item: (item[1], item[0]))
     rejected = [False] * len(p_values)
     m = len(p_values)
     for rank, (index, p_value) in enumerate(ordered):
-        if not 0 <= p_value <= 1:
-            raise ValueError(f"p-value must be between 0 and 1, got {p_value}")
         if p_value > alpha / (m - rank):
             break
         rejected[index] = True
