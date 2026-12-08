@@ -11,6 +11,7 @@ to that model alone.
 
 import argparse
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -39,19 +40,31 @@ def weight_bytes(folder: Path) -> int:
     return sum(p.stat().st_size for p in folder.rglob("*") if p.suffix in {".safetensors", ".bin"})
 
 
-def run(key: str, out: Path, cache: Path, smoke: bool) -> dict[str, Any]:
-    import torch
+def load_embedder(key: str) -> tuple[Any, settings.Embedder, Path, float, Callable[[str], tuple[Any, float]]]:
+    """Load the model, set max_seq_length, and return a timer for one query encode."""
     from sentence_transformers import SentenceTransformer
 
     model_settings = settings.embedder(key)
-    corpus, queries, qrels, _ = data.load()
-    if smoke:
-        corpus, queries, qrels, _ = smoke_subset(corpus, queries, qrels)
-
     folder = fetch_model(model_settings.repo, model_settings.revision)
     with Timer() as load:
         model = SentenceTransformer(model_settings.repo, revision=model_settings.revision, device="cpu")
         model.max_seq_length = model_settings.max_seq_length
+
+    def time_one_query(text: str) -> tuple[Any, float]:
+        with Timer() as one:
+            vector = model.encode([model_settings.query_prefix + text], batch_size=1, normalize_embeddings=True)
+        return vector, one.seconds
+
+    return model, model_settings, folder, load.seconds, time_one_query
+
+
+def run(key: str, out: Path, cache: Path, smoke: bool) -> dict[str, Any]:
+    import torch
+
+    model, model_settings, folder, load_seconds, time_one_query = load_embedder(key)
+    corpus, queries, qrels, _ = data.load()
+    if smoke:
+        corpus, queries, qrels, _ = smoke_subset(corpus, queries, qrels)
 
     pids = list(corpus)
     passages = [model_settings.passage_prefix + corpus[pid] for pid in pids]
@@ -75,17 +88,16 @@ def run(key: str, out: Path, cache: Path, smoke: bool) -> dict[str, Any]:
         # Latency as a live system sees it: one query at a time, encode plus search.
         timed = queries[: settings.LATENCY_QUERIES]
         for q in timed[:5]:  # warm-up, not counted
-            model.encode([model_settings.query_prefix + q["text"]], normalize_embeddings=True)
-        encode_times, search_times, total_times = [], [], []
+            time_one_query(q["text"])
+        encode_times: list[float] = []
+        search_times: list[float] = []
+        total_times: list[float] = []
         for q in timed:
             with Timer() as total:
-                with Timer() as encode_one:
-                    vector = model.encode(
-                        [model_settings.query_prefix + q["text"]], batch_size=1, normalize_embeddings=True
-                    )
+                vector, encode_seconds = time_one_query(q["text"])
                 with Timer() as search_one:
                     top_k(dot_scores(vector, corpus_vectors), settings.RETRIEVE_DEPTH)
-            encode_times.append(encode_one.seconds)
+            encode_times.append(encode_seconds)
             search_times.append(search_one.seconds)
             total_times.append(total.seconds)
 
@@ -111,7 +123,7 @@ def run(key: str, out: Path, cache: Path, smoke: bool) -> dict[str, Any]:
         "data": {"passages": len(pids), "queries": len(queries), "smoke": smoke},
         "dimensions": dimensions,
         "index_bytes_float32": len(pids) * dimensions * 4,
-        "load_seconds": load.seconds,
+        "load_seconds": load_seconds,
         "corpus_encode_seconds": encode_corpus.seconds,
         "passages_per_second": len(pids) / encode_corpus.seconds,
         "query_batch_encode_seconds": encode_queries.seconds,
@@ -139,24 +151,15 @@ def probe(key: str, passages: int, out: Path) -> dict[str, Any]:
     import random
 
     import torch
-    from sentence_transformers import SentenceTransformer
 
-    model_settings = settings.embedder(key)
+    model, model_settings, folder, load_seconds, time_one_query = load_embedder(key)
     corpus, queries, _, _ = data.load()
     sample = random.Random(settings.SEED).sample(sorted(corpus), passages)
-    folder = fetch_model(model_settings.repo, model_settings.revision)
-    with Timer() as load:
-        model = SentenceTransformer(model_settings.repo, revision=model_settings.revision, device="cpu")
-        model.max_seq_length = model_settings.max_seq_length
     texts = [model_settings.passage_prefix + corpus[pid] for pid in sample]
     with torch.inference_mode():
         with Timer() as encode:
             model.encode(texts, batch_size=settings.ENCODE_BATCH_SIZE, normalize_embeddings=True)
-        times = []
-        for q in queries[:25]:
-            with Timer() as one:
-                model.encode([model_settings.query_prefix + q["text"]], batch_size=1, normalize_embeddings=True)
-            times.append(one.seconds)
+        times = [time_one_query(str(q["text"]))[1] for q in queries[:25]]
     result = {
         "model": {
             "key": key,
@@ -165,7 +168,7 @@ def probe(key: str, passages: int, out: Path) -> dict[str, Any]:
             "weight_file_bytes": weight_bytes(folder),
         },
         "passages_encoded": passages,
-        "load_seconds": load.seconds,
+        "load_seconds": load_seconds,
         "encode_seconds": encode.seconds,
         "passages_per_second": passages / encode.seconds,
         "encode_one_query": latency_summary(times[5:]),  # the first 5 are warm-up

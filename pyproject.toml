@@ -15,7 +15,7 @@ line-length = 120
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM", "C90", "PL", "RUF"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C90", "PL", "RUF", "ARG", "BLE"]
 ignore = [
     "PLC0415",  # heavy ML runtime imports (torch, sentence_transformers) stay inside run() functions so CLI/tests stay fast
     "PLR0913",  # explicit benchmark/statistical parameters are clearer than wrapper dicts
@@ -59,8 +59,8 @@ disallow_incomplete_defs = false
 disallow_untyped_calls = false
 
 [tool.vulture]
-paths = ["ragbench"]
-min_confidence = 80
+paths = ["ragbench", "tests"]
+min_confidence = 60
 
 [tool.importlinter]
 root_package = "ragbench"
