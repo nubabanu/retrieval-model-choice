@@ -53,9 +53,18 @@ def compare(
         "ci95_clustered": [clustered["low"], clustered["high"]],
         "ci95_per_query": [per_query["low"], per_query["high"]],
         "p_clustered": p,
-        # Resolved only if both say so: the clustered interval excludes 0 and the test is below 0.05.
+        # Uncorrected flag. run() replaces it with the Holm decision for the whole family.
         "resolved": (clustered["low"] > 0 or clustered["high"] < 0) and p < 0.05,
     }
+
+
+def apply_holm(rows: list[dict[str, Any]], alpha: float = 0.05) -> None:
+    """A comparison is resolved only if its clustered interval excludes 0 and Holm rejects it."""
+    rejected = stats.holm_rejections([float(row["p_clustered"]) for row in rows], alpha)
+    for row, keep in zip(rows, rejected, strict=True):
+        low, high = row["ci95_clustered"]
+        excludes_zero = float(low) > 0 or float(high) < 0
+        row["resolved"] = excludes_zero and keep
 
 
 def run(results: Path = Path("results")) -> dict[str, list[dict[str, Any]]]:
@@ -114,5 +123,6 @@ def run(results: Path = Path("results")) -> dict[str, list[dict[str, Any]]]:
                     compare(f"{key} {name} - float32", metric, variant["per_query"][metric], base[metric], clusters)
                 )
 
+    apply_holm(out["embedding"] + out["rerank"] + out["quantization"])
     (results / "comparisons.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
     return out

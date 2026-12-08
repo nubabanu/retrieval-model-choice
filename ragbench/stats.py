@@ -16,6 +16,7 @@ every query is its own cluster.
 
 import itertools
 import math
+from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
@@ -113,3 +114,23 @@ def paired_randomization_test(
     signs = rng.choice((1.0, -1.0), size=(samples, sums.size))
     flipped = np.abs(signs @ sums) / total
     return float((1 + np.sum(flipped >= observed - tolerance)) / (samples + 1))
+
+
+def holm_rejections(p_values: Sequence[float], alpha: float = 0.05) -> list[bool]:
+    """Which p-values Holm's step-down procedure rejects at family-wise level `alpha`.
+
+    The smallest p-value is compared with alpha / m, the next with alpha / (m - 1),
+    and so on. The first one that is too large, and every larger one, is kept.
+    """
+    if not 0 < alpha <= 1:
+        raise ValueError(f"alpha must be between 0 and 1, got {alpha}")
+    ordered = sorted(enumerate(p_values), key=lambda item: (item[1], item[0]))
+    rejected = [False] * len(p_values)
+    m = len(p_values)
+    for rank, (index, p_value) in enumerate(ordered):
+        if not 0 <= p_value <= 1:
+            raise ValueError(f"p-value must be between 0 and 1, got {p_value}")
+        if p_value > alpha / (m - rank):
+            break
+        rejected[index] = True
+    return rejected

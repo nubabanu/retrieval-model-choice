@@ -1,10 +1,18 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Zuhal Karadavut
 
+import json
+from pathlib import Path
+
 import numpy as np
 import pytest
 
-from ragbench.stats import paired_bootstrap, paired_randomization_test, wilson_interval
+from ragbench.stats import (
+    holm_rejections,
+    paired_bootstrap,
+    paired_randomization_test,
+    wilson_interval,
+)
 
 
 def test_constant_difference_has_a_zero_width_interval():
@@ -120,3 +128,49 @@ def test_wilson_edges():
     assert wilson_interval(10, 10)[1] == 1.0
     with pytest.raises(ValueError):
         wilson_interval(11, 10)
+
+
+def test_holm_stops_after_the_first_p_value_it_cannot_reject():
+    # 0.001 clears alpha/3. Each 0.04 fails the next, stricter-to-looser, step.
+    assert holm_rejections([0.04, 0.04, 0.001]) == [False, False, True]
+    assert holm_rejections([0.01, 0.02, 0.04]) == [True, True, True]
+    assert holm_rejections([]) == []
+    with pytest.raises(ValueError):
+        holm_rejections([1.2])
+
+
+def test_holm_matches_the_committed_resolutions():
+    path = Path(__file__).resolve().parents[1] / "results" / "comparisons.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rows = [row for key in ("embedding", "rerank", "quantization") for row in data[key]]
+    assert len(rows) == 28
+    rejected = holm_rejections([row["p_clustered"] for row in rows])
+    for row, keep in zip(rows, rejected, strict=True):
+        low, high = row["ci95_clustered"]
+        excludes_zero = low > 0 or high < 0
+        assert row["resolved"] is (excludes_zero and keep)
+
+
+def test_int8_no_loss_is_only_the_float_query_on_the_committed_scores():
+    root = Path(__file__).resolve().parents[1]
+    quant = json.loads((root / "results" / "quantization" / "e5-base.json").read_text(encoding="utf-8"))
+    per_query = {name: variant["per_query"]["ndcg@10"] for name, variant in quant["variants"].items()}
+
+    def mean(scores: dict[str, float]) -> float:
+        return sum(scores.values()) / len(scores)
+
+    def tenth(score: float) -> float:
+        # The README prints nDCG to one decimal. The raw means are not identical.
+        return round(score * 100, 1)
+
+    full = mean(per_query["float32"])
+    kept = mean(per_query["int8, float query"])
+    both = mean(per_query["int8 x int8"])
+    assert len(per_query["float32"]) == 1025
+    assert tenth(kept) == tenth(full)
+    assert tenth(both) != tenth(full)
+    assert both < full - 0.04
+    lead = (root / "README.md").read_text(encoding="utf-8").split("## Kurzfassung", 1)[0]
+    assert "gap is not proven" in lead
+    assert "when the query stays float" in lead
+    assert f"{tenth(full)} to {tenth(kept)}" in lead
