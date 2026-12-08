@@ -3,8 +3,7 @@
 
 """Every fixed choice of the benchmark, in one place."""
 
-from dataclasses import dataclass, field
-from typing import Any
+from dataclasses import dataclass
 
 # Retrieval data: the test split of GermanDPR (deepset), CC BY 4.0.
 # The repository's own loader script points to a zip file on S3 that answers
@@ -59,7 +58,6 @@ class Guard:
     revision: str
     injection_label: str  # the label the model gives to an injection
     params_millions: int = 0
-    extra: dict[str, Any] = field(default_factory=dict)
 
 
 EMBEDDERS = [

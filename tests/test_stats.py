@@ -184,7 +184,7 @@ def test_compare_run_saves_holm_adjusted_resolutions(tmp_path: Path, monkeypatch
     monkeypatch.setattr(data_mod, "load", lambda: (None, None, {"q1": "p1"}, None))
     p_values = iter([0.001, 0.04, 0.04, 0.04])
 
-    def fake_compare(name, metric, a, b, clusters):
+    def fake_compare(name, metric, _a, _b, _clusters):
         p = next(p_values)
         return {
             "comparison": name,

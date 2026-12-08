@@ -50,6 +50,10 @@ jobs:
           mypy
           vulture
           lint-imports
+      - name: Duplicated blocks
+        run: |
+          pip install pylint==3.3.7
+          pylint --disable=all --enable=duplicate-code --fail-on=R0801 --min-similarity-lines=8 --ignore=tests ragbench
       - name: Unit tests
         run: pytest -q
       - name: The derived data still matches its manifest
