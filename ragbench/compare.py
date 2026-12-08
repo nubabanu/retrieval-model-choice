@@ -22,7 +22,11 @@ def licence_verdict(repo: str) -> str:
 def load_folder(folder: Path) -> dict[str, dict[str, Any]]:
     if not folder.exists():
         return {}
-    return {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted(folder.glob("*.json"))}
+    return {
+        p.stem: json.loads(p.read_text(encoding="utf-8"))
+        for p in sorted(folder.glob("*.json"))
+        if not p.name.endswith(settings.PROBE_SUFFIX)
+    }
 
 
 def first_stage(results: Path = Path("results")) -> str:

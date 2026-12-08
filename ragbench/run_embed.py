@@ -176,7 +176,7 @@ def probe(key: str, passages: int, out: Path) -> dict[str, Any]:
         "machine": describe(),
     }
     out.mkdir(parents=True, exist_ok=True)
-    (out / f"{key}.json").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+    (out / f"{key}{settings.PROBE_SUFFIX}").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     return result
 
 
@@ -190,7 +190,7 @@ def main() -> None:
         "--probe",
         type=int,
         default=0,
-        help="speed only, on this many passages; write the JSON to --out",
+        help=f"speed only, on this many passages; write the JSON to --out as <key>{settings.PROBE_SUFFIX}",
     )
     args = parser.parse_args()
     if args.probe:

@@ -129,6 +129,7 @@ SEED = 42
 RETRIEVE_DEPTH = 100  # passages kept per query, enough for Recall@100
 ENCODE_BATCH_SIZE = 32
 LATENCY_QUERIES = 200  # queries timed one by one, as a live system would see them
+PROBE_SUFFIX = ".probe.json"  # keeps speed probes separate from retrieval results in --out
 
 # Reranking: the first stage is the best embedding model whose licence is
 # clear for a product ("yes" in ragbench/licences.py), chosen from the
